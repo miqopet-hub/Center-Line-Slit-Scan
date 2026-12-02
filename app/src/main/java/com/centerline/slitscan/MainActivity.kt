@@ -1,7 +1,10 @@
 package com.centerline.slitscan
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.os.Build
+import android.view.WindowInsets
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
@@ -61,6 +64,19 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
+        // targetSdk 35 draws edge-to-edge: without this the top button sits under the status bar and taps never reach it.
+        findViewById<View>(android.R.id.content).setOnApplyWindowInsetsListener { v, insets ->
+            if (Build.VERSION.SDK_INT >= 30) {
+                val b = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+                v.setPadding(b.left, b.top, b.right, b.bottom)
+                WindowInsets.CONSUMED
+            } else {
+                @Suppress("DEPRECATION")
+                v.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
+                insets
+            }
+        }
+
         btnSelect = findViewById(R.id.btnSelect)
         btnStart = findViewById(R.id.btnStart)
         btnSave = findViewById(R.id.btnSave)
@@ -105,18 +121,42 @@ class MainActivity : Activity() {
 
     @Suppress("DEPRECATION")
     private fun pickVideo() {
-        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+        txtInfo.text = "Opening file picker…"
+        val openDocument = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "video/*"
         }
-        startActivityForResult(intent, REQ_PICK)
+        val getContent = Intent(Intent.ACTION_GET_CONTENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "video/*"
+        }
+        for (intent in listOf(openDocument, getContent)) {
+            try {
+                startActivityForResult(intent, REQ_PICK)
+                return
+            } catch (_: ActivityNotFoundException) {
+                // try the next kind of picker
+            } catch (t: Throwable) {
+                txtInfo.text = "Could not open the file picker: ${t.message ?: t.javaClass.simpleName}"
+                return
+            }
+        }
+        txtInfo.text = "No file picker app was found on this device."
     }
 
     @Deprecated("Framework Activity API; keeps the app free of AndroidX")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != REQ_PICK || resultCode != RESULT_OK) return
-        val uri = data?.data ?: return
+        if (requestCode != REQ_PICK) return
+        if (resultCode != RESULT_OK) {
+            if (info == null) txtInfo.text = "No video selected."
+            return
+        }
+        val uri = data?.data
+        if (uri == null) {
+            txtInfo.text = "The picker returned no file."
+            return
+        }
         loadVideo(uri)
     }
 
