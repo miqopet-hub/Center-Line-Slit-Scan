@@ -379,6 +379,9 @@ fun main(args: Array<String>) {
         println("== PNG round trips"); testPngRoundTrips()
         println("== preview"); testPreview()
         println("== geometry, rotation, order, interval vs ffmpeg reference"); testGeometry()
+        println("== canonical frame layouts"); testCanonicalLayouts()
+        println("== plan"); testPlan()
+        println("== photo-per-scan-line cube vs ffmpeg"); testCube()
     }
     println(if (failures == 0) "\nALL CHECKS PASSED" else "\n$failures CHECK(S) FAILED")
     System.exit(if (failures == 0) 0 else 1)

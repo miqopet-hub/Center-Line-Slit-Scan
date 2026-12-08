@@ -12,13 +12,13 @@ OUT="$WORK/classes"
 mkdir -p "$OUT"
 
 if command -v kotlinc >/dev/null 2>&1; then
-  kotlinc "$ROOT"/app/src/main/java/com/centerline/slitscan/core/*.kt "$HERE/CoreVerify.kt" -d "$OUT"
+  kotlinc "$ROOT"/app/src/main/java/com/centerline/slitscan/core/*.kt "$HERE"/*.kt -d "$OUT"
   RUNCP="$OUT:$(dirname "$(dirname "$(readlink -f "$(command -v kotlinc)")")")/lib/kotlin-stdlib.jar"
 else
   GL="${GRADLE_LIB:-$(ls -d /opt/gradle*/lib | head -1)}"
   java -cp "$GL/*" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler \
     -no-stdlib -no-reflect -cp "$GL/kotlin-stdlib-2.0.21.jar" \
-    "$ROOT"/app/src/main/java/com/centerline/slitscan/core/*.kt "$HERE/CoreVerify.kt" -d "$OUT"
+    "$ROOT"/app/src/main/java/com/centerline/slitscan/core/*.kt "$HERE"/*.kt -d "$OUT"
   RUNCP="$OUT:$GL/kotlin-stdlib-2.0.21.jar"
 fi
 

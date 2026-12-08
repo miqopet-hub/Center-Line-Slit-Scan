@@ -15,6 +15,7 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "1.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
@@ -32,5 +33,11 @@ android {
     }
 }
 
-// Intentionally no third-party dependencies: framework Activity/widgets,
+dependencies {
+    // Only for the emulator test that runs in CI; the app itself has no dependencies.
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+}
+
+// Intentionally no third-party dependencies in the app: framework Activity/widgets,
 // MediaExtractor/MediaCodec, java.util.zip. Nothing to download at runtime.
