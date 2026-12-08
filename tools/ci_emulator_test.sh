@@ -12,4 +12,8 @@ if [ $rc -ne 0 ]; then
     echo "::error::logcat: ${l:0:440}"
   done
 fi
+if [ $rc -ne 0 ]; then
+  w=$(grep -A10 "What went wrong" emu.log | tr '\n' ' ' | tr -s ' ')
+  echo "::error::${w:0:900}"
+fi
 exit $rc

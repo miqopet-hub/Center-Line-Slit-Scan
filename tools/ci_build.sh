@@ -9,4 +9,8 @@ if [ $rc -ne 0 ]; then
     echo "::error::${l:0:480}"
   done
 fi
+if [ $rc -ne 0 ]; then
+  w=$(grep -A10 "What went wrong" build.log | tr '\n' ' ' | tr -s ' ')
+  echo "::error::${w:0:900}"
+fi
 exit $rc
