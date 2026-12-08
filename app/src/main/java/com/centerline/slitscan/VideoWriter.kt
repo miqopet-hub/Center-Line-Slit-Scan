@@ -58,6 +58,22 @@ class VideoWriter(
             return out
         }
 
+        /** Widest picture any encoder on this phone accepts at the given height (Int.MAX_VALUE if unknown). */
+        fun maxSupportedWidth(height: Int): Int {
+            var best = 0
+            try {
+                val infos = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.filter { it.isEncoder }
+                for (m in MIMES) {
+                    for (ci in infos.filter { c -> c.supportedTypes.any { it.equals(m, ignoreCase = true) } }) {
+                        val vc = ci.getCapabilitiesForType(m).videoCapabilities ?: continue
+                        val up = try { vc.getSupportedWidthsFor(height).upper } catch (_: Throwable) { continue }
+                        if (up > best) best = up
+                    }
+                }
+            } catch (_: Throwable) {}
+            return if (best == 0) Int.MAX_VALUE else best
+        }
+
         /** Describes why no encoder can take this canvas, for the error message. */
         fun describeLimits(width: Int, height: Int): String {
             val sb = StringBuilder("No video encoder on this phone accepts ${width}×${height}.")

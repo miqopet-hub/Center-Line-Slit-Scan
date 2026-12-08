@@ -257,6 +257,9 @@ class MainActivity : Activity() {
                 val pre = ScanVideoProcessor.preflight(vi, videoConfig(), cacheDir.usableSpace)
                 val t = StringBuilder(pre.plan.describe())
                 t.append(String.format(Locale.US, "\nEstimated video size: %s.", ScanVideoPlan.humanBytes(pre.videoBytes)))
+                if (pre.interval != pre.requestedInterval) {
+                    t.append("\nFrame interval raised from ${pre.requestedInterval} to ${pre.interval}: this phone's video encoder allows photos at most ${pre.maxWidth} px wide.")
+                }
                 when {
                     pre.passes == 0 -> t.append("\nNOT ENOUGH FREE STORAGE for this setting. Use a larger frame interval or fewer photos.")
                     pre.passes > 1 -> t.append("\nStorage is limited, so the video will be read ${pre.passes} times (slower).")
@@ -319,6 +322,7 @@ class MainActivity : Activity() {
         if (worker != null) return
         discardResult()
         val cfg = videoConfig()
+        val effInterval = ScanVideoProcessor.preflight(vi, cfg, cacheDir.usableSpace).interval
         val p = ScanVideoProcessor(applicationContext, vi, cfg)
         videoProcessor = p
         mode = MODE_VIDEO
@@ -329,7 +333,7 @@ class MainActivity : Activity() {
 
         val base = vi.displayName.substringBeforeLast('.').replace(Regex("[^A-Za-z0-9._-]+"), "_").take(60).ifEmpty { "video" }
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-        val name = "${base}_scanvideo_${cfg.fps}fps_col${cfg.colStep}_every${cfg.interval}_$stamp.mp4"
+        val name = "${base}_scanvideo_${cfg.fps}fps_col${cfg.colStep}_every${effInterval}_$stamp.mp4"
 
         worker = Thread {
             val out = videoOutFile

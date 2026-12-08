@@ -43,6 +43,10 @@ class VideoProgress(val label: String, val fraction: Float)
 
 class Preflight(
     val plan: ScanVideoPlan,
+    /** Interval actually used: the requested one, raised if the photos would be wider than the encoder allows. */
+    val interval: Int,
+    val requestedInterval: Int,
+    val maxWidth: Int,
     val bitrate: Long,
     val photosPerPass: Int,
     val passes: Int,
@@ -62,11 +66,15 @@ class ScanVideoProcessor(
     private val info: VideoInfo,
     private val cfg: ScanVideoConfig,
 ) {
-    private val decoder = FrameDecoder(context, info, cfg.interval)
+    @Volatile
+    private var cancelFlag = false
+
+    @Volatile
+    private var decoderRef: FrameDecoder? = null
 
     var cancelled: Boolean
-        get() = decoder.cancelled
-        set(v) { decoder.cancelled = v }
+        get() = cancelFlag
+        set(v) { cancelFlag = v; decoderRef?.cancelled = v }
 
     companion object {
         private const val MAX_PASS_BUFFER = 64L shl 20
@@ -78,13 +86,17 @@ class ScanVideoProcessor(
             (bpp * w * h * fps).toLong().coerceIn(1_000_000L, 200_000_000L)
 
         fun preflight(info: VideoInfo, cfg: ScanVideoConfig, freeBytes: Long): Preflight {
-            val plan = ScanVideoPlan(info.displayWidth, info.displayHeight, info.sampleCount, cfg.interval, cfg.colStep, cfg.fps)
+            // A video frame (= one photo) is as wide as the number of kept frames, and encoders have a maximum width.
+            val maxW = VideoWriter.maxSupportedWidth(evenUp(info.displayHeight))
+            val needed = if (maxW in 1 until Int.MAX_VALUE) (info.sampleCount + maxW - 1) / maxW else 1
+            val interval = maxOf(cfg.interval, needed)
+            val plan = ScanVideoPlan(info.displayWidth, info.displayHeight, info.sampleCount, interval, cfg.colStep, cfg.fps)
             val bitrate = bitrateFor(evenUp(plan.keptFrames), evenUp(plan.displayH), cfg.fps, cfg.bitsPerPixel)
             val videoBytes = plan.videoBytes(bitrate)
             var per = plan.photosPerPass(freeBytes, 2 * videoBytes + (256L shl 20))
             if (per > 0) per = minOf(per.toLong(), maxOf(1L, MAX_PASS_BUFFER / plan.layout.recLen)).toInt()
             if (per > 0 && cfg.maxPhotosPerPass > 0) per = minOf(per, cfg.maxPhotosPerPass)
-            return Preflight(plan, bitrate, per, plan.passes(per), videoBytes)
+            return Preflight(plan, interval, cfg.interval, maxW, bitrate, per, plan.passes(per), videoBytes)
         }
     }
 
@@ -120,6 +132,15 @@ class ScanVideoProcessor(
             outFile.parentFile?.mkdirs()
 
             val pre = preflight(info, cfg, workDir.usableSpace)
+            val decoder = FrameDecoder(context, info, pre.interval)
+            decoder.cancelled = cancelFlag
+            decoderRef = decoder
+            if (pre.interval != pre.requestedInterval) {
+                notes.add(
+                    "Frame interval raised from ${pre.requestedInterval} to ${pre.interval}: this phone's video encoder " +
+                        "allows photos at most ${pre.maxWidth} px wide, and every frame would make them ${info.sampleCount} px wide.",
+                )
+            }
             photos = pre.plan.photos
             passes = pre.passes
             if (pre.photosPerPass <= 0) {

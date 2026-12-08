@@ -95,6 +95,22 @@ class PipelineTest {
         runVideo("test_pattern.mp4", interval = 3, colStep = 2, fps = 60, maxPerPass = 20, expectPasses = 4)
     }
 
+    @Test
+    fun tooWideForEncoderRaisesIntervalInsteadOfFailing() {
+        val info = VideoInfo.probe(ctx, asset("test_long.mp4"))
+        assertEquals(2000, info.sampleCount)
+        val maxW = VideoWriter.maxSupportedWidth(96)
+        val dir = fresh("toowide")
+        val res = ScanVideoProcessor(ctx, info, ScanVideoConfig(1, 8, 30, 1.0)).run(File(dir, "work"), File(dir, "out.mp4"), {}, {})
+        val msg = "maxW=$maxW status=${res.status} error=${res.error} problems=${res.problems} notes=${res.notes}"
+        assertEquals(msg, VideoStatus.COMPLETE, res.status)
+        assertTrue(msg, res.keptFrames <= maxW)
+        assertEquals(msg, 16, res.photos)
+        if (2000 > maxW) assertTrue(msg, res.notes.any { it.contains("Frame interval raised") })
+        val v = VideoInfo.probe(ctx, Uri.fromFile(File(dir, "out.mp4")))
+        assertEquals(msg, 16, v.sampleCount)
+    }
+
     // ------------------------------------------------------------------------------------
 
     private fun runVideo(asset: String, interval: Int, colStep: Int, fps: Int, maxPerPass: Int, expectPasses: Int) {
