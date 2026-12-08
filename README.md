@@ -1,5 +1,16 @@
 # Center-Line Slit Scan
 
+Two modes share one frame-accurate decoder:
+
+1. **Scan video (main):** photo k is the slit-scan of the whole clip at column k (a 1920x1080 clip gives 1920 photos).
+   The photos are encoded, in order, into one MP4 saved to `Movies/SlitScan/`. The clip is decoded once: every frame's
+   columns are spooled to disk grouped by column, then each group becomes photos that go straight into MediaCodec.
+   If storage is short the work is split into several decode passes. Luma is copied byte for byte (no RGB round trip);
+   chroma is halved across time as in any 4:2:0 video. Extra canvas needed by the encoder is black, never stretched.
+2. **Single photo (PNG):** the original mode, one column per frame at a chosen position, saved as a lossless PNG.
+
+CI (`.github/workflows/build.yml`) builds the APK and runs `app/src/androidTest` on an emulator (real MediaCodec).
+
 Native Android app (Kotlin, no third-party libraries) that turns slider video into a slit-scan photograph:
 one pixel column per decoded frame, appended left to right, saved as a lossless PNG.
 
