@@ -111,7 +111,15 @@ class Base(unittest.TestCase):
         self.assertEqual(len(data), fs * len(exp))
         got = np.frombuffer(data, dtype=np.uint8).reshape(len(exp), fs)
         bad = [i for i in range(len(exp)) if not np.array_equal(got[i], exp[i])]
-        self.assertEqual(bad, [], "photos that differ: %s" % bad[:10])
+        diag = ""
+        if bad:
+            i = bad[0]
+            ysz = wp * hp
+            dl = np.abs(got[i, :ysz].astype(int) - exp[i][:ysz].astype(int))
+            dc = np.abs(got[i, ysz:].astype(int) - exp[i][ysz:].astype(int))
+            diag = "%s: first bad photo %d canvas %dx%d luma maxdiff %d (%d px) chroma maxdiff %d (%d px) full=%s" % (
+                name, i, wp, hp, dl.max(), int((dl > 0).sum()), dc.max(), int((dc > 0).sum()), full)
+        self.assertEqual(bad, [], "photos that differ: %s %s" % (bad[:10], diag))
         return res
 
 
