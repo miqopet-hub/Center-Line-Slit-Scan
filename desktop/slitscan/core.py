@@ -499,7 +499,14 @@ def _encoder_cmd(info: VideoInfo, wp: int, hp: int, opts: Options, out_path: str
     # Same pixel format in and out, only the range is tagged: no conversion, so no value can change.
     pf = "yuv420p"
     cmd = [ffmpeg, "-y", "-v", "error", "-nostdin", "-f", "rawvideo", "-pix_fmt", pf, "-s", f"{wp}x{hp}",
-           "-framerate", str(opts.fps), "-color_range", "pc" if info.full_range else "tv"]
+           "-framerate", str(opts.fps)]
+    # Tag the input with exactly the same colour properties as the output. Newer ffmpeg treats a
+    # mismatch between input and output tags as a request to convert, which would change values.
+    for flag, val in (("-colorspace", info.color_space), ("-color_primaries", info.color_primaries),
+                      ("-color_trc", info.color_trc)):
+        if val:
+            cmd += [flag, val]
+    cmd += ["-color_range", "pc" if info.full_range else "tv"]
     cmd += ["-i", "-", "-an"]
     crf = opts.crf if opts.crf is not None else QUALITY_CRF["high"]
     if opts.codec == "x264":
