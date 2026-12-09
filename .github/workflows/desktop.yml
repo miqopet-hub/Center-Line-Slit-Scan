@@ -1,0 +1,49 @@
+name: Desktop
+
+on:
+  push:
+    paths:
+      - "desktop/**"
+      - ".github/workflows/desktop.yml"
+  workflow_dispatch:
+
+jobs:
+  tests-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: pip install numpy
+      - name: Engine tests
+        run: python desktop/tools/ci_run.py "Linux engine tests" python -m unittest discover -s desktop/tests -v
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install numpy pyinstaller
+      - name: Get ffmpeg
+        run: python desktop/tools/ci_run.py "Get ffmpeg" python desktop/tools/get_ffmpeg.py
+      - name: Engine tests
+        run: python desktop/tools/ci_run.py "Windows engine tests" python -m unittest discover -s desktop/tests -v
+      - name: GUI builds (self-test)
+        run: python desktop/tools/ci_run.py "GUI self-test" python desktop/slitscan_app.py --selftest-gui
+      - name: Build program
+        run: >
+          python desktop/tools/ci_run.py "PyInstaller" pyinstaller --noconfirm --windowed --name SlitScanVideo
+          --paths desktop
+          --add-binary "desktop/bin/ffmpeg.exe;."
+          --add-binary "desktop/bin/ffprobe.exe;."
+          desktop/slitscan_app.py
+      - name: Test the built program
+        run: python desktop/tools/ci_run.py "Frozen program" python desktop/tools/smoke_frozen.py dist/SlitScanVideo/SlitScanVideo.exe smoke
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SlitScanVideo-windows
+          path: dist/SlitScanVideo
